@@ -1,0 +1,43 @@
+{
+  "feedback_id": "fb_01JA2B3C4D5E6F7G8H9J0KMNPQ",
+  "work_item_id": "wi_dialog_v1",
+  "run_id": "run_01JA2B0000000000000000000",
+  "component": "dialog",
+  "spec_version": "1.0.0",
+  "cycle": 1,
+  "gate": "G5",
+  "reviewer": { "id": "gh:designer-handle", "role": "designer" },
+  "decision": "request_revision",
+  "issues": [
+    {
+      "issue_id": "i1",
+      "scope": "visual",
+      "category": "spacing-rhythm",
+      "severity": "major",
+      "target": { "framework": "all", "part": "footer", "state": "open", "theme": "light", "story_id": "dialog--destructive" },
+      "observed": "Footer actions sit 8px from body content; reads cramped next to 24px panel padding.",
+      "expected": "Footer gap uses space.inset-lg (24px) to match panel padding.",
+      "suggested_fix": "Bind footer margin-block-start to component.dialog.panel-padding.",
+      "rule_candidate": "Section gaps inside a container use the same token as the container's padding."
+    },
+    {
+      "issue_id": "i2",
+      "scope": "a11y",
+      "category": "screen-reader",
+      "severity": "blocker",
+      "wcag_sc": "4.1.2",
+      "target": { "framework": "angular", "part": "panel" },
+      "observed": "NVDA announces 'dialog' without the title on open.",
+      "expected": "NVDA announces 'Delete project, dialog'.",
+      "rule_candidate": "aria-labelledby targets must exist in the DOM before focus moves into an overlay."
+    }
+  ],
+  "manual_checks": [
+    { "check_id": "dialog-mc-1", "wcag_sc": "4.1.2", "reader": "NVDA+Chrome", "result": "fail", "notes": "See i2" }
+  ],
+  "chromatic": { "build_ids": ["b-123"], "accepted_changes": 3, "denied_changes": 1 },
+  "praise": ["Destructive tone reads clearly without relying on color alone."],
+  "checklist_complete": false,
+  "time_spent_minutes": 18,
+  "created_at": "2026-10-08T15:04:05Z"
+}
