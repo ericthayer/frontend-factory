@@ -1,0 +1,91 @@
+# Accessibility Compliance Config — specs/system/a11y.policy.yaml
+# Every threshold is a parameter. Components may tighten; loosening requires a waiver (perf/a11y waivers block).
+$schema: ../../schemas/a11y-policy.schema.json
+version: 1.0.0
+wcag:
+  version: "2.2"              # "2.1" | "2.2"
+  level: AA                   # A | AA | AAA  (global target)
+  # Per-criterion mode: enforce | warn | manual | off. Unlisted criteria inherit from level.
+  criteria:
+    "1.4.6":  warn            # Contrast (Enhanced) AAA: report, don't block
+    "2.4.13": warn            # Focus Appearance AAA
+    "2.5.5":  off             # Target Size (Enhanced) AAA
+    "1.3.5":  enforce         # Identify Input Purpose
+    "2.4.11": enforce         # Focus Not Obscured (Minimum)
+    "2.5.8":  enforce         # Target Size (Minimum)
+    "3.3.7":  enforce         # Redundant Entry
+    "3.3.8":  manual          # Accessible Authentication (Minimum) — flows only
+contrast:
+  text_normal: 4.5            # AAA: 7
+  text_large: 3.0             # AAA: 4.5   (large = 24px regular / 18.66px bold)
+  non_text: 3.0               # 1.4.11 UI components + graphics
+  focus_indicator:
+    min_contrast_vs_adjacent: 3.0
+    min_area_css_px: "perimeter*2"   # 2.4.13 formula when enabled
+  states: [default, hover, focus-visible, active, disabled-exempt, selected, invalid]
+  themes: [light, dark, high-contrast]
+  apca:
+    mode: advisory            # advisory | off  (never gates)
+    min_lc_body: 60
+  palette_adjustment:
+    enabled: true
+    space: oklch
+    hold: [hue, chroma]
+    max_delta_e2000_auto_suggest: 5     # above this => flagged "brand-visible", designer approval
+target_size:
+  min_css_px: 24              # 2.5.8 AA; set 44 for 2.5.5 AAA
+  spacing_exception: true
+motion:
+  respect_prefers_reduced_motion: required
+  reduced_strategy: reduce-to-opacity   # remove | reduce-to-opacity
+  max_animation_ms_without_control: 5000
+  flash_threshold_per_sec: 3
+keyboard:
+  require_visible_focus: true
+  no_keyboard_trap: true
+  roving_tabindex_for: [tabs, menu, listbox, grid, tree, toolbar, radiogroup]
+  skip_link_required_for: [app-shell]
+focus_management:
+  overlays_trap_focus: true
+  restore_focus_on_close: true
+  initial_focus_rule: first-focusable-or-spec
+aria:
+  pattern_source: apg          # WAI-ARIA Authoring Practices Guide
+  apg_version_pin: "<YYYY-MM-DD>"  # pin the APG snapshot used for test packs
+  prefer_native_elements: true # div[role=button] is a lint error
+  require_accessible_name: true
+reflow:
+  min_width_css_px: 320
+  text_zoom_percent: [200, 400]
+  text_spacing_injection: true # 1.4.12
+engines:
+  axe:
+    enabled: true
+    tags: [wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa, best-practice]
+    max_violations: { critical: 0, serious: 0, moderate: 0, minor: 5 }
+    incomplete_as: manual
+  pa11y:
+    enabled: true
+    runners: [htmlcs]
+    standard: WCAG2AA
+    mode: warn                 # enforce | warn
+  deque_api:
+    enabled: false             # licensed axe DevTools / Monitor integration
+  guidepup:
+    enabled: true
+    readers: [voiceover-macos, nvda-windows]
+    required_for_classes: [overlay, composite]
+    mode: enforce
+screen_reader_matrix:
+  - { reader: NVDA,      browser: chrome,  platform: windows, automated: true,  manual_cadence: minor }
+  - { reader: JAWS,      browser: chrome,  platform: windows, automated: false, manual_cadence: minor-composite/major-all }
+  - { reader: VoiceOver, browser: safari,  platform: macos,   automated: true,  manual_cadence: minor }
+  - { reader: VoiceOver, browser: safari,  platform: ios,     automated: false, manual_cadence: major }
+  - { reader: TalkBack,  browser: chrome,  platform: android, automated: false, manual_cadence: major }
+manual_review:
+  required_before_ga_for_classes: [composite]
+  block_g5_on_open_required_items: true
+waivers:
+  allowed: true
+  forbidden_for: ["level:A + mode:enforce"]
+  max_duration_days: 90

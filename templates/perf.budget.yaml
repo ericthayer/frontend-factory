@@ -1,0 +1,67 @@
+# Performance Budget Config — specs/system/perf.budget.yaml
+$schema: ../../schemas/perf-budget.schema.json
+version: 1.0.0
+measurement:
+  size: { tool: size-limit, compression: gzip, minified: true, exclude_peers: [react, react-dom, vue, "@angular/*", lit, react-aria, "@angular/cdk"] }
+  runtime:
+    cpu_throttle: 4
+    samples: 30
+    statistic: p95
+    regression: { tool: tachometer, confidence: 0.95, threshold_pct: 10, mode: warn }
+  page:
+    tool: lighthouse-ci
+    runs: 5
+    aggregate: median
+    profile: mobile-simulated
+classes:
+  primitive: { js_gz: 2KB,  css_gz: 1KB, mount_ms: 4,  interaction_ms: 16,  layout_shift: 0.0 }
+  control:   { js_gz: 6KB,  css_gz: 2KB, mount_ms: 8,  interaction_ms: 50,  layout_shift: 0.0 }
+  overlay:   { js_gz: 10KB, css_gz: 3KB, mount_ms: 12, interaction_ms: 100, layout_shift: 0.01 }
+  composite: { js_gz: 25KB, css_gz: 5KB, mount_ms: 30, interaction_ms: 200, layout_shift: 0.01 }
+framework_multipliers:          # allowance relative to React numbers above
+  react: 1.0
+  vue: 1.0
+  angular: 1.25                 # decorator metadata + ng-packagr output
+  elements: 0.8                 # no virtual DOM layer
+package_level:
+  "@acme/elements": { interactive_bundle_max_gz: 50KB }   # WC page-level interactive ceiling
+  "@acme/tokens":   { css_gz: 8KB }
+tree_shaking:
+  require_esm: true
+  require_side_effects_field: true
+  allowed_side_effects: ["**/*.css"]
+  single_import_must_exclude_siblings: true
+css:
+  max_specificity: "0,2,0"
+  max_compound_selectors: 3
+  forbid_important: true
+  important_allowlist: ["@media (prefers-reduced-motion: reduce)"]
+  max_custom_property_depth: 3  # component -> semantic -> primitive
+reference_pages:
+  - name: dashboard
+    path: apps/reference-pages/dashboard
+    cwv: { lcp_ms: 2500, inp_ms: 200, cls: 0.1, fcp_ms: 1800, tbt_ms: 200 }
+    lighthouse: { performance: 90, accessibility: 100, best_practices: 95 }
+  - name: settings-form
+    path: apps/reference-pages/settings-form
+    cwv: { lcp_ms: 2500, inp_ms: 200, cls: 0.1, fcp_ms: 1800, tbt_ms: 200 }
+    lighthouse: { performance: 90, accessibility: 100, best_practices: 95 }
+  - name: docs-home
+    path: apps/docs
+    cwv: { lcp_ms: 2000, inp_ms: 200, cls: 0.05, fcp_ms: 1500 }
+    lighthouse: { performance: 95, accessibility: 100, best_practices: 95, seo: 90 }
+framework_render_benchmarks:
+  react:   { max_rerenders_per_prop_change: 1, profiler: react-profiler-api }
+  vue:     { max_rerenders_per_prop_change: 1 }
+  angular: { max_ticks_per_interaction: 1, zoneless: true }
+  elements: { max_updates_per_property_set: 1 }
+gate_modes:                      # block | warn per metric
+  js_gz: block
+  css_gz: block
+  mount_ms: block
+  interaction_ms: block
+  layout_shift: block
+  regression: warn
+  rerenders: warn
+  cwv: block
+  lighthouse: block

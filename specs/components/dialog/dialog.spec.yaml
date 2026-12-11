@@ -1,0 +1,178 @@
+# Component Spec Template (v1) — validated by schemas/component.schema.json
+# Example filled for a modal Dialog. Replace values; keep every key.
+$schema: ../../../schemas/component.schema.json
+id: dialog
+name: Dialog
+version: 1.0.0
+status: draft                     # draft | in_review | approved | deprecated
+class: overlay                    # primitive | control | overlay | composite  (selects perf budget tier)
+owners:
+  design: "@acme/ds-design"
+  engineering: "@acme/ds-eng"
+  accessibility: "@acme/a11y"
+purpose: >
+  Modal surface that interrupts the current task to capture a decision or short input.
+  Not for non-blocking messages (use Toast) or rich navigation (use a page).
+apg_pattern: dialog-modal         # APG pattern id or 'none' (none + interactive => a11y specialist approval at G1)
+figma:
+  file_key: "<FIGMA_FILE_KEY>"
+  node_ids: ["123:456"]
+
+anatomy:
+  - part: root                    # host element / outermost node
+  - part: backdrop
+  - part: panel
+    children:
+      - part: header
+        children: [{ part: title }, { part: close-button }]
+      - part: body
+        slot: default
+      - part: footer
+        slot: actions
+
+props:
+  - name: open
+    type: { kind: boolean }
+    default: false
+    model: true                   # two-way: React value+onOpenChange, Vue v-model:open, Angular model(), Lit prop+event
+    description: Whether the dialog is shown.
+  - name: size
+    type: { kind: string, enum: [sm, md, lg, fullscreen] }
+    default: md
+  - name: dismissible
+    type: { kind: boolean }
+    default: true
+    description: Allows Escape and backdrop click to close.
+  - name: initialFocus
+    type: { kind: string, enum: [first-focusable, title, close-button, custom] }
+    default: first-focusable
+  - name: title
+    type: { kind: string }
+    required: true
+    description: Accessible name source; rendered in header.title.
+
+events:
+  - name: openChange
+    payload: { kind: boolean }
+  - name: close
+    payload: { kind: string, enum: [escape, backdrop, close-button, programmatic] }
+
+variants:
+  - name: size
+    values: [sm, md, lg, fullscreen]
+  - name: tone
+    values: [default, destructive]
+
+states:
+  - name: closed
+    on: { OPEN: opening }
+  - name: opening
+    on: { ANIMATION_END: open }
+    reduced_motion: instant
+  - name: open
+    on: { CLOSE: closing }
+  - name: closing
+    on: { ANIMATION_END: closed }
+    reduced_motion: instant
+visual_states: [default, focus-visible, hover]   # applied to close-button and action buttons
+
+tokens:
+  - part: backdrop
+    bindings: { background: color.overlay.scrim }
+  - part: panel
+    bindings:
+      background: color.surface.raised
+      color: color.text.default
+      border-radius: radius.lg
+      box-shadow: elevation.4
+      padding: space.6
+      max-inline-size: { by_variant: { size: { sm: size.dialog.sm, md: size.dialog.md, lg: size.dialog.lg, fullscreen: "100%" } } }
+  - part: title
+    bindings: { font: typography.heading.md, color: color.text.strong }
+  - part: panel
+    state: opening
+    bindings: { transition-duration: motion.duration.md, transition-timing-function: motion.easing.enter }
+
+a11y:
+  role: dialog
+  aria:
+    - { part: panel, attr: aria-modal, value: "true" }
+    - { part: panel, attr: aria-labelledby, ref: title }
+    - { part: panel, attr: aria-describedby, ref: body, when: "body has text content" }
+  name_source: title
+  keyboard:
+    - { key: Escape, when: "dismissible", action: CLOSE, reason: escape }
+    - { key: Tab, action: focus-next-within-panel, wrap: true }
+    - { key: Shift+Tab, action: focus-prev-within-panel, wrap: true }
+  focus:
+    initial: { from_prop: initialFocus }
+    trap: true
+    restore: trigger
+    background: inert             # use `inert` on siblings / top-layer <dialog>
+  live_regions: []
+  policy_overrides:               # may only tighten; loosening requires a waiver
+    wcag_level: AA
+    criteria:
+      "2.4.13": enforce           # Focus Appearance (AAA) adopted for this component
+  manual_checks:
+    - "NVDA + Chrome: on open, announces dialog role, title, and first focused control"
+    - "VoiceOver iOS: swipe navigation cannot leave the dialog"
+
+interactions:
+  backdrop_click: { when: dismissible, action: CLOSE, reason: backdrop }
+  scroll_lock: body
+  stacking: top-layer             # native <dialog>.showModal() or cdk overlay
+  nested: { allowed: true, escape_closes: innermost }
+
+responsive:
+  container: viewport
+  rules:
+    - { max_inline: 480px, set: { size: fullscreen } }
+  reflow_320: required
+
+content:
+  title_max_chars: 60
+  i18n: true
+  rtl: true
+  voice: { casing: sentence, banned_terms_ref: system.voice.banned_terms }
+
+perf:                             # overrides of class budget (tighten only)
+  js_gz_max: 8KB
+
+targets:
+  react:   { primitives: [react-aria/FocusScope, react-aria/useDialog], compound: [Root, Trigger, Content, Title, Description, Close] }
+  vue:     { composables: [useFocusTrap, useDialog] }
+  angular: { cdk: [A11yModule/cdkTrapFocus, Overlay], selector: acme-dialog }
+  elements: { tag: acme-dialog, native_dialog: true, controllers: [FocusTrapController] }
+
+acceptance:                       # each item becomes a conformance test in all 4 frameworks
+  - id: AC-1
+    given: "dialog closed and trigger focused"
+    when: "user activates trigger"
+    then: "dialog open, focus on first focusable inside panel, aria-modal=true"
+  - id: AC-2
+    given: "dialog open, dismissible=true"
+    when: "user presses Escape"
+    then: "dialog closed, close event reason=escape, focus restored to trigger"
+  - id: AC-3
+    given: "dialog open"
+    when: "user presses Tab from last focusable"
+    then: "focus moves to first focusable inside panel"
+  - id: AC-4
+    given: "prefers-reduced-motion: reduce"
+    when: "dialog opens"
+    then: "no transform animation runs; dialog visible in the same frame"
+  - id: AC-5
+    given: "dialog open"
+    when: "accessible name is computed for the panel"
+    then: "name equals title prop text"
+
+variant_generation:
+  max_variants: 3
+  axes:
+    - { axis: taste, deltas: [{}, { design_variance: -2 }, { visual_density: +2 }] }
+    - { axis: motion, values: [spec, opacity-only] }
+  locked: [styling_technology, semantics]
+
+changelog_policy:
+  breaking: [props.removed, events.removed, anatomy.part.removed, a11y.role.changed]

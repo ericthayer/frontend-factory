@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://acme.dev/schemas/review-feedback.schema.json",
+  "title": "Human Review Feedback",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["feedback_id", "work_item_id", "run_id", "component", "spec_version", "cycle", "gate", "reviewer", "decision", "created_at"],
+  "properties": {
+    "feedback_id": { "type": "string", "pattern": "^fb_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "work_item_id": { "type": "string" },
+    "run_id": { "type": "string" },
+    "component": { "type": "string" },
+    "spec_version": { "type": "string" },
+    "cycle": { "type": "integer", "minimum": 1, "maximum": 5 },
+    "gate": { "enum": ["G0", "G1", "G5a-variant", "G5", "G6"] },
+    "reviewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "role"],
+      "properties": {
+        "id": { "type": "string" },
+        "role": { "enum": ["designer", "ds-lead", "engineer", "a11y-specialist", "perf-engineer", "consumer-rep"] }
+      }
+    },
+    "decision": { "enum": ["approve", "request_revision", "reject"] },
+    "selected_variant": { "type": "string", "description": "Required at G5a-variant" },
+    "reject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason_code"],
+      "properties": {
+        "reason_code": { "enum": ["wrong-problem", "spec-invalid", "quality-unrecoverable", "duplicate", "out-of-scope"] },
+        "detail": { "type": "string", "maxLength": 2000 }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["issue_id", "scope", "category", "severity", "target", "observed", "expected"],
+        "properties": {
+          "issue_id": { "type": "string" },
+          "scope": { "enum": ["spec", "code", "visual", "a11y", "perf", "content"] },
+          "category": {
+            "enum": [
+              "token-misuse", "spacing-rhythm", "typography", "color", "motion", "density", "hierarchy",
+              "api-ergonomics", "naming", "type-safety", "idiom", "state-handling", "composition",
+              "keyboard", "focus", "aria", "name-role-value", "contrast", "screen-reader", "reduced-motion", "target-size",
+              "bundle-size", "render-cost", "layout-shift", "copy-tone", "i18n-rtl", "other"
+            ]
+          },
+          "severity": { "enum": ["blocker", "major", "minor", "nit"] },
+          "target": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "framework": { "enum": ["all", "react", "vue", "angular", "elements"] },
+              "variant": { "type": "string" },
+              "part": { "type": "string" },
+              "state": { "type": "string" },
+              "theme": { "enum": ["light", "dark", "high-contrast"] },
+              "story_id": { "type": "string" },
+              "file": { "type": "string" },
+              "line": { "type": "integer", "minimum": 1 },
+              "annotation": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "x": { "type": "number" },
+                  "y": { "type": "number" },
+                  "selector": { "type": "string" }
+                }
+              }
+            }
+          },
+          "wcag_sc": { "type": "string", "pattern": "^[1-4]\\.[0-9]{1,2}\\.[0-9]{1,2}$" },
+          "observed": { "type": "string", "maxLength": 1000 },
+          "expected": { "type": "string", "maxLength": 1000 },
+          "suggested_fix": { "type": "string", "maxLength": 2000 },
+          "rule_candidate": {
+            "type": "string",
+            "description": "Short generalizable rule this issue implies, e.g. 'Icon-only buttons must expose a visible tooltip on focus'. Clustered weekly into house-style rules.",
+            "maxLength": 300
+          },
+          "evidence": { "type": "array", "items": { "type": "string", "format": "uri" } }
+        }
+      }
+    },
+    "manual_checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["check_id", "result"],
+        "properties": {
+          "check_id": { "type": "string" },
+          "wcag_sc": { "type": "string" },
+          "reader": { "type": "string" },
+          "result": { "enum": ["pass", "fail", "not-applicable"] },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "chromatic": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "build_ids": { "type": "array", "items": { "type": "string" } },
+        "accepted_changes": { "type": "integer", "minimum": 0 },
+        "denied_changes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "praise": {
+      "type": "array",
+      "description": "What to keep. Feeds exemplar retrieval.",
+      "items": { "type": "string", "maxLength": 300 }
+    },
+    "checklist_complete": { "type": "boolean" },
+    "time_spent_minutes": { "type": "integer", "minimum": 0 },
+    "created_at": { "type": "string", "format": "date-time" }
+  },
+  "allOf": [
+    { "if": { "properties": { "decision": { "const": "request_revision" } } }, "then": { "required": ["issues"], "properties": { "issues": { "minItems": 1 } } } },
+    { "if": { "properties": { "decision": { "const": "reject" } } }, "then": { "required": ["reject"] } },
+    { "if": { "properties": { "decision": { "const": "approve" } } }, "then": { "required": ["checklist_complete"], "properties": { "checklist_complete": { "const": true } } } },
+    { "if": { "properties": { "gate": { "const": "G5a-variant" }, "decision": { "const": "approve" } } }, "then": { "required": ["selected_variant"] } }
+  ]
+}
